@@ -1,0 +1,16 @@
+{
+  "domain": "minaptic",
+  "name": "Minaptic",
+  "codeowners": ["@dholigan"],
+  "config_flow": true,
+  "documentation": "https://github.com/minaptic/minaptic-ha",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/minaptic/minaptic-ha/issues",
+  "requirements": [],
+  "version": "0.1.0",
+  "zeroconf": [
+    "_pilotlight._tcp.local.",
+    "_earshot._tcp.local."
+  ]
+}
