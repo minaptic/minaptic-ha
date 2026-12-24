@@ -79,6 +79,8 @@ class _MockDeviceServer:
                     self._send(200, parent.status_payload)
                 elif self.path == "/api/config":
                     self._send(200, parent.config_payload)
+                elif self.path == "/api/custom":
+                    self._send(200, {"schema": "earshot.plugin.v1", **(parent.status_payload.get("custom") or {})})
                 else:
                     self._send(404, {"error": "not found"})
 
@@ -100,7 +102,17 @@ class _MockDeviceServer:
                     if "sensitivity" in body:
                         parent.status_payload["sensitivity"] = body["sensitivity"]
                     self._send(200, {"ok": True})
-                elif self.path in ("/api/clear_alarms", "/api/learn", "/api/slots", "/api/mode", "/api/recovery"):
+                elif self.path == "/api/pattern":
+                    if "pattern" in body:
+                        parent.status_payload["active_pattern"] = body["pattern"]
+                    self._send(200, {"ok": True, "active_pattern": parent.status_payload.get("active_pattern")})
+                elif self.path == "/api/custom":
+                    if body.get("delete"):
+                        parent.status_payload["custom"] = {"configured": False, "profile": "melody", "name": "Custom"}
+                    else:
+                        parent.status_payload["custom"] = {"configured": True, **body}
+                    self._send(200, {"ok": True, "custom": parent.status_payload.get("custom")})
+                elif self.path in ("/api/clear_alert", "/api/clear_alarms", "/api/learn", "/api/mode", "/api/recovery"):
                     self._send(200, {"ok": True})
                 else:
                     self._send(404, {"error": "not found"})
@@ -172,7 +184,7 @@ def test_earshot_client_and_detection() -> None:
     srv = _MockDeviceServer(
         status_payload={
             "device_type": "earshot",
-            "fw_version": "0.1.0",
+            "fw_version": "0f431cf",
             "radio_mode": "wifi",
             "wifi_connected": True,
             "ap_active": False,
@@ -181,22 +193,33 @@ def test_earshot_client_and_detection() -> None:
             "ip": "127.0.0.1",
             "mdns": "earshot-1234",
             "mic_ready": True,
-            "smoke_alarm": False,
-            "co_alarm": False,
-            "glass_break": False,
-            "doorbell": True,
-            "water_running": False,
-            "bark_alert": False,
-            "doorbell_count": 4,
-            "bark_count": 1,
+            "active_pattern": "doorbell",
+            "active_pattern_id": 2,
+            "active_pattern_label": "Doorbell Chime",
+            "triggered": True,
+            "trigger_count": 4,
             "learning": False,
-            "learning_slot": -1,
             "last_freq_hz": 2400,
             "last_snr_db": 19.2,
-            "noise_floor_dbfs": -54.0,
+            "noise_floor_dbfs": -73.0,
             "sensitivity": 6,
-            "slots": [
-                {"slot": 0, "enabled": True, "name": "Dryer", "target_hz": 3100, "note_count": 2, "trigger_count": 3, "active": False}
+            "custom": {
+                "configured": True,
+                "profile": "melody",
+                "name": "Dryer",
+                "target_hz": 3100,
+                "min_pulse_ms": 100,
+                "note_count": 2,
+                "notes": [{"hz": 3100, "dur_ms": 160, "gap_ms": 0}],
+            },
+            "profiles": [
+                {"key": "melody", "label": "Appliance Melody / Chime", "learn_supported": True},
+                {"key": "cadence", "label": "Repeating Beep / Alarm", "learn_supported": True},
+            ],
+            "patterns": [
+                {"id": 0, "key": "smoke", "label": "Smoke Alarm (T3)", "is_alarm": True, "is_tonal": True, "available": True},
+                {"id": 2, "key": "doorbell", "label": "Doorbell Chime", "is_alarm": False, "is_tonal": True, "available": True},
+                {"id": 7, "key": "custom", "label": "Dryer", "is_alarm": False, "is_tonal": True, "available": True},
             ],
         }
     )
@@ -206,22 +229,36 @@ def test_earshot_client_and_detection() -> None:
                 client = API.MinapticApiClient(session, "127.0.0.1", srv.port)
                 st = await client.async_get_status()
                 assert API.detect_device_type(st) == CONST.DEVICE_TYPE_EARSHOT
-                assert st["doorbell"] is True
-                assert st["slots"][0]["name"] == "Dryer"
+                assert st["active_pattern"] == "doorbell"
+                assert st["triggered"] is True
+                assert st["custom"]["name"] == "Dryer"
 
+                await client.async_set_pattern("smoke")
                 await client.async_set_sensitivity(8)
                 await client.async_clear_alarms()
-                await client.async_start_learn(1, "Washer")
+                await client.async_start_learn("Leak Puck", profile="cadence")
                 await client.async_cancel_learn()
-                await client.async_delete_slot(0)
+
+                exported = await client.async_get_custom()
+                assert exported["schema"] == "earshot.plugin.v1"
+                assert exported["name"] == "Dryer"
+
+                await client.async_import_custom(
+                    {"profile": "cadence", "name": "Leak Puck", "target_hz": 2400, "cadence": {"on_ms": 180, "off_ms": 200, "pulses": 3}},
+                    activate=True,
+                )
+                await client.async_clear_custom()
                 await client.async_switch_radio_mode("zigbee")
 
                 st2 = await client.async_get_status()
                 assert st2["sensitivity"] == 8
+                assert st2["active_pattern"] == "smoke"
 
         asyncio.run(run())
-        assert ("POST", "/api/clear_alarms", {}) in srv.requests
-        assert ("POST", "/api/learn", {"slot": 1, "name": "Washer"}) in srv.requests
+        assert ("POST", "/api/pattern", {"pattern": "smoke"}) in srv.requests
+        assert ("POST", "/api/clear_alert", {}) in srv.requests
+        assert ("POST", "/api/learn", {"profile": "cadence", "name": "Leak Puck"}) in srv.requests
+        assert ("POST", "/api/custom", {"delete": True}) in srv.requests
         assert ("POST", "/api/mode", {"radio_mode": "zigbee"}) in srv.requests
     finally:
         srv.close()

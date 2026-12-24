@@ -30,3 +30,14 @@ LIGHT_MODE_OPTIONS: dict[int, str] = {
     4: "Off",
 }
 LIGHT_MODE_TO_CODE: dict[str, int] = {v: k for k, v in LIGHT_MODE_OPTIONS.items()}
+
+EARSHOT_PATTERNS: dict[str, str] = {
+    "smoke": "Smoke Alarm (T3)",
+    "co": "CO Alarm (T4)",
+    "doorbell": "Doorbell Chime",
+    "lg_chime": "LG Appliance",
+    "samsung_chime": "Samsung Appliance",
+    "glass_break": "Glass Break",
+    "dog_bark": "Dog Bark",
+    "custom": "Custom",
+}

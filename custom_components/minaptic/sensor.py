@@ -95,16 +95,15 @@ EARSHOT_SENSORS: tuple[MinapticSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     MinapticSensorDescription(
-        key="doorbell_count",
-        json_key="doorbell_count",
-        name="Doorbell Count",
+        key="trigger_count",
+        json_key="trigger_count",
+        name="Trigger Count",
         state_class=SensorStateClass.TOTAL_INCREASING,
     ),
     MinapticSensorDescription(
-        key="bark_count",
-        json_key="bark_count",
-        name="Bark Count",
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        key="active_pattern_label",
+        json_key="active_pattern_label",
+        name="Active Pattern",
     ),
     MinapticSensorDescription(
         key="radio_mode",

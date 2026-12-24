@@ -21,7 +21,7 @@ class MinapticConnectionError(MinapticApiError):
 def detect_device_type(status: dict[str, Any]) -> str:
     """Detect whether a /api/status payload belongs to EarShot or PilotLight."""
     raw = str(status.get("device_type", "")).lower()
-    if raw == DEVICE_TYPE_EARSHOT or "mic_ready" in status or "slots" in status:
+    if raw == DEVICE_TYPE_EARSHOT or "mic_ready" in status or "active_pattern" in status:
         return DEVICE_TYPE_EARSHOT
     return DEVICE_TYPE_PILOTLIGHT
 
@@ -89,17 +89,23 @@ class MinapticApiClient:
         """Send POST /api/config (PilotLight automation or EarShot sensitivity)."""
         return await self._request("POST", "/api/config", payload)
 
+    async def async_set_pattern(self, pattern: str) -> dict[str, Any]:
+        """Set EarShot active detection pattern."""
+        return await self._request("POST", "/api/pattern", {"pattern": pattern})
+
     async def async_clear_alarms(self) -> dict[str, Any]:
-        """Send POST /api/clear_alarms (EarShot)."""
-        return await self._request("POST", "/api/clear_alarms", {})
+        """Send POST /api/clear_alert (EarShot)."""
+        return await self._request("POST", "/api/clear_alert", {})
 
     async def async_set_sensitivity(self, sensitivity: int) -> dict[str, Any]:
         """Set EarShot detection sensitivity (1-10)."""
         return await self._request("POST", "/api/config", {"sensitivity": int(sensitivity)})
 
-    async def async_start_learn(self, slot: int, name: str | None = None) -> dict[str, Any]:
-        """Start EarShot appliance beep learning."""
-        body: dict[str, Any] = {"slot": int(slot)}
+    async def async_start_learn(
+        self, name: str | None = None, profile: str = "melody"
+    ) -> dict[str, Any]:
+        """Start EarShot on-device custom sound learning ('melody' or 'cadence')."""
+        body: dict[str, Any] = {"profile": profile}
         if name:
             body["name"] = name
         return await self._request("POST", "/api/learn", body)
@@ -108,9 +114,22 @@ class MinapticApiClient:
         """Cancel EarShot learning mode."""
         return await self._request("POST", "/api/learn", {"cancel": True})
 
-    async def async_delete_slot(self, slot: int) -> dict[str, Any]:
-        """Clear an EarShot learned appliance slot."""
-        return await self._request("POST", "/api/slots", {"slot": int(slot), "delete": True})
+    async def async_get_custom(self) -> dict[str, Any]:
+        """Export the active EarShot custom sound plugin JSON."""
+        return await self._request("GET", "/api/custom")
+
+    async def async_import_custom(
+        self, plugin: dict[str, Any], activate: bool = False
+    ) -> dict[str, Any]:
+        """Import a melody or cadence plugin JSON into EarShot's custom slot."""
+        body = dict(plugin)
+        if activate:
+            body["activate"] = True
+        return await self._request("POST", "/api/custom", body)
+
+    async def async_clear_custom(self) -> dict[str, Any]:
+        """Clear the EarShot custom sound slot."""
+        return await self._request("POST", "/api/custom", {"delete": True})
 
     async def async_switch_radio_mode(self, mode: str) -> dict[str, Any]:
         """Switch device between wifi and zigbee mode (reboots device)."""

@@ -21,9 +21,16 @@ from .coordinator import MinapticCoordinator
 
 @dataclass(frozen=True, kw_only=True)
 class MinapticBinarySensorDescription(BinarySensorEntityDescription):
-    """Describes a Minaptic binary sensor."""
+    """Describes a Minaptic binary sensor backed by a boolean status key."""
 
     json_key: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class EarShotPatternBinarySensorDescription(BinarySensorEntityDescription):
+    """Describes an EarShot binary sensor active when active_pattern matches and triggered."""
+
+    pattern_key: str
 
 
 PILOTLIGHT_BINARY_SENSORS: tuple[MinapticBinarySensorDescription, ...] = (
@@ -41,41 +48,11 @@ PILOTLIGHT_BINARY_SENSORS: tuple[MinapticBinarySensorDescription, ...] = (
     ),
 )
 
-EARSHOT_BINARY_SENSORS: tuple[MinapticBinarySensorDescription, ...] = (
+EARSHOT_DIRECT_BINARY_SENSORS: tuple[MinapticBinarySensorDescription, ...] = (
     MinapticBinarySensorDescription(
-        key="smoke_alarm",
-        json_key="smoke_alarm",
-        name="Smoke Alarm",
-        device_class=BinarySensorDeviceClass.SMOKE,
-    ),
-    MinapticBinarySensorDescription(
-        key="co_alarm",
-        json_key="co_alarm",
-        name="CO Alarm",
-        device_class=BinarySensorDeviceClass.CO,
-    ),
-    MinapticBinarySensorDescription(
-        key="glass_break",
-        json_key="glass_break",
-        name="Glass Break",
-        device_class=BinarySensorDeviceClass.SAFETY,
-    ),
-    MinapticBinarySensorDescription(
-        key="doorbell",
-        json_key="doorbell",
-        name="Doorbell",
-        device_class=BinarySensorDeviceClass.SOUND,
-    ),
-    MinapticBinarySensorDescription(
-        key="water_running",
-        json_key="water_running",
-        name="Water Running",
-        device_class=BinarySensorDeviceClass.MOISTURE,
-    ),
-    MinapticBinarySensorDescription(
-        key="bark_alert",
-        json_key="bark_alert",
-        name="Bark Alert",
+        key="triggered",
+        json_key="triggered",
+        name="Sound Detected",
         device_class=BinarySensorDeviceClass.SOUND,
     ),
     MinapticBinarySensorDescription(
@@ -83,6 +60,57 @@ EARSHOT_BINARY_SENSORS: tuple[MinapticBinarySensorDescription, ...] = (
         json_key="learning",
         name="Learning Mode",
         device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+)
+
+EARSHOT_PATTERN_BINARY_SENSORS: tuple[EarShotPatternBinarySensorDescription, ...] = (
+    EarShotPatternBinarySensorDescription(
+        key="smoke_alarm",
+        pattern_key="smoke",
+        name="Smoke Alarm",
+        device_class=BinarySensorDeviceClass.SMOKE,
+    ),
+    EarShotPatternBinarySensorDescription(
+        key="co_alarm",
+        pattern_key="co",
+        name="CO Alarm",
+        device_class=BinarySensorDeviceClass.CO,
+    ),
+    EarShotPatternBinarySensorDescription(
+        key="doorbell",
+        pattern_key="doorbell",
+        name="Doorbell",
+        device_class=BinarySensorDeviceClass.SOUND,
+    ),
+    EarShotPatternBinarySensorDescription(
+        key="lg_chime",
+        pattern_key="lg_chime",
+        name="LG Appliance",
+        device_class=BinarySensorDeviceClass.SOUND,
+    ),
+    EarShotPatternBinarySensorDescription(
+        key="samsung_chime",
+        pattern_key="samsung_chime",
+        name="Samsung Appliance",
+        device_class=BinarySensorDeviceClass.SOUND,
+    ),
+    EarShotPatternBinarySensorDescription(
+        key="glass_break",
+        pattern_key="glass_break",
+        name="Glass Break",
+        device_class=BinarySensorDeviceClass.SAFETY,
+    ),
+    EarShotPatternBinarySensorDescription(
+        key="dog_bark",
+        pattern_key="dog_bark",
+        name="Dog Bark",
+        device_class=BinarySensorDeviceClass.SOUND,
+    ),
+    EarShotPatternBinarySensorDescription(
+        key="custom_sound",
+        pattern_key="custom",
+        name="Custom Sound",
+        device_class=BinarySensorDeviceClass.SOUND,
     ),
 )
 
@@ -102,12 +130,12 @@ async def async_setup_entry(
         )
     elif coordinator.device_type == DEVICE_TYPE_EARSHOT:
         entities.extend(
-            MinapticBinarySensor(coordinator, desc) for desc in EARSHOT_BINARY_SENSORS
+            MinapticBinarySensor(coordinator, desc) for desc in EARSHOT_DIRECT_BINARY_SENSORS
         )
-        slots = (coordinator.data or {}).get("slots") or []
-        for idx, slot_obj in enumerate(slots):
-            slot_idx = int(slot_obj.get("slot", idx))
-            entities.append(EarShotSlotBinarySensor(coordinator, slot_idx))
+        entities.extend(
+            EarShotPatternBinarySensor(coordinator, desc)
+            for desc in EARSHOT_PATTERN_BINARY_SENSORS
+        )
 
     async_add_entities(entities)
 
@@ -136,46 +164,41 @@ class MinapticBinarySensor(CoordinatorEntity[MinapticCoordinator], BinarySensorE
         return bool(data[self.entity_description.json_key])
 
 
-class EarShotSlotBinarySensor(CoordinatorEntity[MinapticCoordinator], BinarySensorEntity):
-    """Binary sensor for an EarShot learned appliance sound slot."""
+class EarShotPatternBinarySensor(CoordinatorEntity[MinapticCoordinator], BinarySensorEntity):
+    """Binary sensor for a specific EarShot detection pattern."""
 
     _attr_has_entity_name = True
-    _attr_device_class = BinarySensorDeviceClass.SOUND
+    entity_description: EarShotPatternBinarySensorDescription
 
-    def __init__(self, coordinator: MinapticCoordinator, slot_index: int) -> None:
+    def __init__(
+        self,
+        coordinator: MinapticCoordinator,
+        description: EarShotPatternBinarySensorDescription,
+    ) -> None:
         super().__init__(coordinator)
-        self._slot_index = slot_index
-        self._attr_unique_id = f"{coordinator.unique_device_id}_slot_{slot_index}"
+        self.entity_description = description
+        self._attr_unique_id = f"{coordinator.unique_device_id}_{description.key}"
         self._attr_device_info = coordinator.device_info
 
-    def _slot_data(self) -> dict[str, Any] | None:
-        slots = (self.coordinator.data or {}).get("slots") or []
-        for item in slots:
-            if int(item.get("slot", -1)) == self._slot_index:
-                return item
-        if 0 <= self._slot_index < len(slots):
-            return slots[self._slot_index]
-        return None
+    @property
+    def is_on(self) -> bool | None:
+        data = self.coordinator.data
+        if data is None:
+            return None
+        return bool(
+            data.get("triggered") and data.get("active_pattern") == self.entity_description.pattern_key
+        )
 
     @property
-    def name(self) -> str:
-        slot = self._slot_data()
-        if slot and slot.get("enabled") and slot.get("name"):
-            return str(slot["name"])
-        return f"Appliance Slot {self._slot_index + 1}"
-
-    @property
-    def is_on(self) -> bool:
-        slot = self._slot_data()
-        return bool(slot and slot.get("active", False))
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        slot = self._slot_data() or {}
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        if self.entity_description.pattern_key != "custom":
+            return None
+        custom = data.get("custom") or {}
         return {
-            "slot": self._slot_index,
-            "enabled": bool(slot.get("enabled", False)),
-            "target_hz": slot.get("target_hz", 0),
-            "note_count": slot.get("note_count", 0),
-            "trigger_count": slot.get("trigger_count", 0),
+            "configured": bool(custom.get("configured", False)),
+            "custom_name": custom.get("name"),
+            "profile": custom.get("profile", "melody"),
+            "target_hz": custom.get("target_hz"),
+            "note_count": custom.get("note_count"),
         }

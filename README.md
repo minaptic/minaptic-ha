@@ -12,8 +12,9 @@ Home Assistant custom integration (HACS-compatible) for **Minaptic PilotLight** 
   - Sensors: **Battery**, **Battery Voltage**, **Illuminance**, **Radio Mode**
   - Button: **Switch to Zigbee Mode**
 - **EarShot entities:**
-  - Binary Sensors: **Smoke Alarm**, **CO Alarm**, **Glass Break**, **Doorbell**, **Water Running**, **Bark Alert**, **Learning Mode**, plus dynamic sensors for each learned **Appliance Slot**
-  - Sensors: **Peak Frequency**, **Signal-to-Noise Ratio**, **Noise Floor**, **Doorbell Count**, **Bark Count**, **Radio Mode**
+  - Select: **Detection Pattern** (`Smoke Alarm (T3)`, `CO Alarm (T4)`, `Doorbell Chime`, `LG Appliance`, `Samsung Appliance`, `Glass Break`, `Dog Bark`, `Custom`)
+  - Binary Sensors: **Sound Detected**, **Learning Mode**, **Smoke Alarm**, **CO Alarm**, **Doorbell**, **LG Appliance**, **Samsung Appliance**, **Glass Break**, **Dog Bark**, **Custom Sound** (with custom melody/cadence attributes)
+  - Sensors: **Active Pattern**, **Trigger Count**, **Peak Frequency**, **Signal-to-Noise Ratio**, **Noise Floor**, **Radio Mode**
   - Number: **Sensitivity** (`1–10`)
   - Buttons: **Clear Alarms**, **Switch to Zigbee Mode**
 
