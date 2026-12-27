@@ -6,6 +6,7 @@ DOMAIN = "minaptic"
 
 CONF_DEVICE_TYPE = "device_type"
 CONF_DEVICE_NAME = "device_name"
+CONF_KEY = "key"
 
 DEVICE_TYPE_PILOTLIGHT = "pilotlight"
 DEVICE_TYPE_EARSHOT = "earshot"
