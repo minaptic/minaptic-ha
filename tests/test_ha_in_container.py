@@ -20,6 +20,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_setup_component
@@ -72,10 +73,8 @@ class MockMinapticServer:
                     if "sensitivity" in body:
                         parent.status["sensitivity"] = body["sensitivity"]
                     self._send(200, {"ok": True})
-                elif self.path == "/api/clear_alarms":
-                    parent.status["smoke_alarm"] = False
-                    parent.status["co_alarm"] = False
-                    parent.status["doorbell"] = False
+                elif self.path == "/api/clear_alert":
+                    parent.status["triggered"] = False
                     self._send(200, {"ok": True})
                 elif self.path == "/api/mode":
                     parent.status["radio_mode"] = body.get("radio_mode", "zigbee")
@@ -133,31 +132,27 @@ async def run_test() -> None:
             "ip": "127.0.0.1",
             "mdns": "earshot-a1b2",
             "mic_ready": True,
-            "smoke_alarm": False,
-            "co_alarm": False,
-            "glass_break": False,
-            "doorbell": True,
-            "water_running": False,
-            "bark_alert": False,
-            "doorbell_count": 5,
-            "bark_count": 2,
+            "patterns": [   # older firmware still lists the retired patterns
+                {"id": 0, "key": "smoke", "label": "Smoke Alarm (T3)"},
+                {"id": 1, "key": "co", "label": "CO Alarm (T4)"},
+                {"id": 2, "key": "doorbell", "label": "Doorbell Chime"},
+                {"id": 3, "key": "lg_chime", "label": "LG Appliance"},
+                {"id": 4, "key": "samsung_chime", "label": "Samsung Appliance"},
+                {"id": 5, "key": "glass_break", "label": "Glass Break"},
+                {"id": 6, "key": "dog_bark", "label": "Dog Bark"},
+                {"id": 7, "key": "custom", "label": "Custom"},
+            ],
+            "active_pattern": "doorbell",
+            "active_pattern_id": 2,
+            "active_pattern_label": "Doorbell Chime",
+            "triggered": True,
+            "trigger_count": 5,
             "learning": False,
-            "learning_slot": -1,
             "last_freq_hz": 3100,
             "last_snr_db": 21.5,
             "noise_floor_dbfs": -53.0,
             "sensitivity": 6,
-            "slots": [
-                {
-                    "slot": 0,
-                    "enabled": True,
-                    "name": "Dryer",
-                    "target_hz": 3100,
-                    "note_count": 2,
-                    "trigger_count": 3,
-                    "active": True,
-                }
-            ],
+            "custom": {"configured": True, "profile": "melody", "name": "Dryer", "target_hz": 3100, "note_count": 2},
         }
     )
 
@@ -250,13 +245,30 @@ async def run_test() -> None:
 
             # Verify EarShot entities
             doorbell = hass.states.get("binary_sensor.earshot_a1b2_doorbell")
-            dryer = hass.states.get("binary_sensor.earshot_a1b2_dryer")
+            custom = hass.states.get("binary_sensor.earshot_a1b2_custom_sound")
+            pattern = hass.states.get("select.earshot_a1b2_detection_pattern")
             freq = hass.states.get("sensor.earshot_a1b2_peak_frequency")
             sens = hass.states.get("number.earshot_a1b2_sensitivity")
             assert doorbell is not None and doorbell.state == "on", f"doorbell={doorbell}"
-            assert dryer is not None and dryer.state == "on", f"dryer={dryer}"
+            assert custom is not None and custom.state == "off", f"custom={custom}"
+            assert custom.attributes["custom_name"] == "Dryer", f"custom={custom}"
+            assert pattern is not None and pattern.state == "Doorbell Chime", f"pattern={pattern}"
+            assert pattern.attributes["options"] == [
+                "Smoke Alarm (T3)", "CO Alarm (T4)", "Doorbell Chime", "LG Appliance", "Samsung Appliance", "Custom",
+            ], f"pattern={pattern}"
             assert freq is not None and freq.state == "3100", f"freq={freq}"
             assert sens is not None and float(sens.state) == 6.0, f"sens={sens}"
+
+            # Upgrading removes the sensors for retired patterns
+            reg = er.async_get(hass)
+            prefix = reg.async_get("binary_sensor.earshot_a1b2_doorbell").unique_id.removesuffix("doorbell")
+            for key in ("glass_break", "dog_bark"):
+                reg.async_get_or_create("binary_sensor", "minaptic", f"{prefix}{key}", config_entry=es_entry)
+            assert await hass.config_entries.async_reload(es_entry.entry_id)
+            await hass.async_block_till_done()
+            for key in ("glass_break", "dog_bark"):
+                assert reg.async_get_entity_id("binary_sensor", "minaptic", f"{prefix}{key}") is None, key
+            assert hass.states.get("binary_sensor.earshot_a1b2_doorbell").state == "on"
 
             # Exercise EarShot service calls
             await hass.services.async_call(

@@ -12,6 +12,7 @@ from .const import (
     DEVICE_TYPE_EARSHOT,
     DEVICE_TYPE_PILOTLIGHT,
     EARSHOT_PATTERNS,
+    EARSHOT_RETIRED_PATTERNS,
     LIGHT_MODE_OPTIONS,
     LIGHT_MODE_TO_CODE,
 )
@@ -74,7 +75,7 @@ class EarShotPatternSelect(CoordinatorEntity[MinapticCoordinator], SelectEntity)
             for item in patterns:
                 key = item.get("key")
                 label = item.get("label") or EARSHOT_PATTERNS.get(str(key), str(key))
-                if key:
+                if key and key not in EARSHOT_RETIRED_PATTERNS:
                     mapping[str(key)] = str(label)
             if mapping:
                 return mapping

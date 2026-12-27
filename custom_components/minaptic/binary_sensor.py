@@ -11,11 +11,12 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import MinapticConfigEntry
-from .const import DEVICE_TYPE_EARSHOT, DEVICE_TYPE_PILOTLIGHT
+from .const import DEVICE_TYPE_EARSHOT, DEVICE_TYPE_PILOTLIGHT, DOMAIN, EARSHOT_RETIRED_PATTERNS
 from .coordinator import MinapticCoordinator
 
 
@@ -95,18 +96,6 @@ EARSHOT_PATTERN_BINARY_SENSORS: tuple[EarShotPatternBinarySensorDescription, ...
         device_class=BinarySensorDeviceClass.SOUND,
     ),
     EarShotPatternBinarySensorDescription(
-        key="glass_break",
-        pattern_key="glass_break",
-        name="Glass Break",
-        device_class=BinarySensorDeviceClass.SAFETY,
-    ),
-    EarShotPatternBinarySensorDescription(
-        key="dog_bark",
-        pattern_key="dog_bark",
-        name="Dog Bark",
-        device_class=BinarySensorDeviceClass.SOUND,
-    ),
-    EarShotPatternBinarySensorDescription(
         key="custom_sound",
         pattern_key="custom",
         name="Custom Sound",
@@ -129,6 +118,12 @@ async def async_setup_entry(
             MinapticBinarySensor(coordinator, desc) for desc in PILOTLIGHT_BINARY_SENSORS
         )
     elif coordinator.device_type == DEVICE_TYPE_EARSHOT:
+        registry = er.async_get(hass)
+        for key in EARSHOT_RETIRED_PATTERNS:
+            if entity_id := registry.async_get_entity_id(
+                "binary_sensor", DOMAIN, f"{coordinator.unique_device_id}_{key}"
+            ):
+                registry.async_remove(entity_id)
         entities.extend(
             MinapticBinarySensor(coordinator, desc) for desc in EARSHOT_DIRECT_BINARY_SENSORS
         )

@@ -37,7 +37,7 @@ EARSHOT_PATTERNS: dict[str, str] = {
     "doorbell": "Doorbell Chime",
     "lg_chime": "LG Appliance",
     "samsung_chime": "Samsung Appliance",
-    "glass_break": "Glass Break",
-    "dog_bark": "Dog Bark",
     "custom": "Custom",
 }
+# Detectors the firmware dropped. Older firmware still lists them.
+EARSHOT_RETIRED_PATTERNS: tuple[str, ...] = ("glass_break", "dog_bark")

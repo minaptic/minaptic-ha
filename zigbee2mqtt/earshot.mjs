@@ -5,7 +5,7 @@ export default {
     zigbeeModel: ['EarShot-C6'],
     model: 'EarShot-C6',
     vendor: 'Minaptic',
-    description: 'EarShot Acoustic Sentinel (Smoke/CO/Glass IAS Alarm & Sound Detection)',
+    description: 'EarShot Acoustic Sentinel (Smoke/CO IAS Alarm & Sound Detection)',
     extend: [
         m.iasZoneAlarm({
             zoneType: 'smoke',
