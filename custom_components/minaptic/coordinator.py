@@ -11,8 +11,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import MinapticApiClient, MinapticApiError, detect_device_type
+from .api import MinapticApiClient, MinapticApiError, detect_device_type, pairing_required
 from .const import (
+    CONF_KEY,
     DEFAULT_SCAN_INTERVAL,
     DEVICE_TYPE_EARSHOT,
     DEVICE_TYPE_PILOTLIGHT,
@@ -46,12 +47,22 @@ class MinapticCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.device_type = device_type
         self.device_name = device_name
         self.config_data: dict[str, Any] = {}
+        self._asked_to_pair = False
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             status = await self.client.async_get_status()
         except MinapticApiError as err:
             raise UpdateFailed(f"Failed to fetch status: {err}") from err
+
+        # Readings work without a key, so this asks once instead of failing the update
+        if (
+            pairing_required(status)
+            and not self.config_entry.data.get(CONF_KEY)
+            and not self._asked_to_pair
+        ):
+            self._asked_to_pair = True
+            self.config_entry.async_start_reauth(self.hass)
 
         self.device_type = detect_device_type(status)
         if self.device_type == DEVICE_TYPE_PILOTLIGHT and not self.config_data:
