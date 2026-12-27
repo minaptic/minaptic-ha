@@ -25,6 +25,8 @@ Home Assistant custom integration (HACS-compatible) for **Minaptic PilotLight** 
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & Services → Add Integration → Minaptic** (or accept the auto-discovered device).
 
+If the device's firmware needs pairing, Home Assistant asks you to press the button on the device while its light blinks. Readings work without pairing, but changes don't.
+
 ### Zigbee Mode (Zigbee2MQTT)
 1. Copy `zigbee2mqtt/pilotlight.mjs` and `zigbee2mqtt/earshot.mjs` into your Zigbee2MQTT `data/external_converters/` directory.
 2. Restart Zigbee2MQTT and enable Permit Join while pairing PilotLight or EarShot in Zigbee mode.

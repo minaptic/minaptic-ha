@@ -12,15 +12,26 @@
       "zeroconf_confirm": {
         "title": "Discovered Minaptic {type}",
         "description": "Add {name} ({host}) to Home Assistant?"
+      },
+      "pair": {
+        "title": "Pair with {name}",
+        "description": "Select Submit. When the light on {name} blinks, press its button within 60 seconds."
       }
     },
     "error": {
       "cannot_connect": "Failed to connect to the device. Make sure it is powered on and reachable on your local network.",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "pairing_busy": "Something else is pairing with the device. Try again in a minute.",
+      "pairing_expired": "The button wasn't pressed in time. Try again.",
+      "wrong_device": "Another device has this address now. Try again in a few minutes."
     },
     "abort": {
       "already_configured": "Device is already configured",
-      "cannot_connect": "Could not reach the discovered device"
+      "cannot_connect": "Could not reach the discovered device",
+      "reauth_successful": "The device is paired again"
+    },
+    "progress": {
+      "press_button": "Press the button on the device now."
     }
   }
 }
