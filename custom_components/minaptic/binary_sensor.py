@@ -96,6 +96,12 @@ EARSHOT_PATTERN_BINARY_SENSORS: tuple[EarShotPatternBinarySensorDescription, ...
         device_class=BinarySensorDeviceClass.SOUND,
     ),
     EarShotPatternBinarySensorDescription(
+        key="bosch_chime",
+        pattern_key="bosch_chime",
+        name="Bosch Appliance",
+        device_class=BinarySensorDeviceClass.SOUND,
+    ),
+    EarShotPatternBinarySensorDescription(
         key="custom_sound",
         pattern_key="custom",
         name="Custom Sound",
