@@ -38,6 +38,7 @@ EARSHOT_PATTERNS: dict[str, str] = {
     "doorbell": "Doorbell Chime",
     "lg_chime": "LG Appliance",
     "samsung_chime": "Samsung Appliance",
+    "bosch_chime": "Bosch Appliance",
     "custom": "Custom",
 }
 # Detectors the firmware dropped. Older firmware still lists them.

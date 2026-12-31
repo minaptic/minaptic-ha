@@ -379,6 +379,7 @@ async def run_test() -> None:
                 {"id": 5, "key": "glass_break", "label": "Glass Break"},
                 {"id": 6, "key": "dog_bark", "label": "Dog Bark"},
                 {"id": 7, "key": "custom", "label": "Custom"},
+                {"id": 8, "key": "bosch_chime", "label": "Bosch Appliance"},
             ],
             "active_pattern": "doorbell",
             "active_pattern_id": 2,
@@ -491,11 +492,13 @@ async def run_test() -> None:
             freq = hass.states.get("sensor.earshot_a1b2_peak_frequency")
             sens = hass.states.get("number.earshot_a1b2_sensitivity")
             assert doorbell is not None and doorbell.state == "on", f"doorbell={doorbell}"
+            assert hass.states.get("binary_sensor.earshot_a1b2_bosch_appliance").state == "off"
             assert custom is not None and custom.state == "off", f"custom={custom}"
             assert custom.attributes["custom_name"] == "Dryer", f"custom={custom}"
             assert pattern is not None and pattern.state == "Doorbell Chime", f"pattern={pattern}"
             assert pattern.attributes["options"] == [
                 "Smoke Alarm (T3)", "CO Alarm (T4)", "Doorbell Chime", "LG Appliance", "Samsung Appliance", "Custom",
+                "Bosch Appliance",
             ], f"pattern={pattern}"
             assert freq is not None and freq.state == "3100", f"freq={freq}"
             assert sens is not None and float(sens.state) == 6.0, f"sens={sens}"
